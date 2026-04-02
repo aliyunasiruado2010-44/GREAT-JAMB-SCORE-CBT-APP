@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>JAMB CBT Pro - Test Driller Clone</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>html{scroll-behavior:smooth;} input[type="radio"]{accent-color:#2563eb;}</style>
+</head>
+<body class="bg-gray-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // ========== GENERATE 10,000 USER CODES & ACTIVATION CODES ==========
+    function generateActivationCode(userCode) {
+      const seed = userCode + "JAMB_CBT_PRO_SECRET_SALT_2025";
+      let hash = 0;
+      for (let i = 0; i < seed.length; i++) {
+        hash = ((hash << 5) - hash) + seed.charCodeAt(i);
+        hash |= 0;
+      }
+      const rng = (max) => {
+        hash = (hash * 9301 + 49297) % 233280;
+        return (hash / 233280) * max;
+      };
+      let letters = '';
+      for (let i = 0; i < 6; i++) letters += String.fromCharCode(65 + Math.floor(rng(26)));
+      let digits = '';
+      for (let i = 0; i < 6; i++) digits += Math.floor(rng(10));
+      return letters + digits;
+    }
+
+    const VALID_USER_CODES = new Map();
+    for (let i = 0; i < 10000; i++) {
+      const userCode = `UC${i.toString().padStart(4, '0')}`;
+      VALID_USER_CODES.set(userCode, generateActivationCode(userCode));
+    }
+
+    function getAllPairs() {
+      const pairs = [];
+      for (let [userCode, actCode] of VALID_USER_CODES.entries()) {
+        pairs.push({ userCode, activationCode: actCode });
+      }
+      return pairs;
+    }
+
+    // ========== QUESTION DATABASE (60 questions) ==========
+    const QUESTION_DATABASE = {
+      "Mathematics": [
+        {"id":"M1","text":"If log10 (2x + 1) = 1, find x.","options":["4.5","5","9","10"],"answer":"4.5"},
+        {"id":"M2","text":"Find the mean of 2, 5, 3, 4, 6.","options":["3","4","5","4.5"],"answer":"4"},
+        {"id":"M3","text":"Simplify (2^3 × 2^4) ÷ 2^2","options":["2^5","2^6","2^9","2^1"],"answer":"2^5"},
+        {"id":"M4","text":"If y = 3x + 2, find y when x = 4","options":["12","14","10","16"],"answer":"14"},
+        {"id":"M5","text":"What is 20% of 150?","options":["20","30","25","35"],"answer":"30"},
+        {"id":"M6","text":"Solve: 2x - 5 = 11","options":["8","6","7","9"],"answer":"8"},
+        {"id":"M7","text":"Area of circle radius 7cm (π=22/7)","options":["154cm²","144cm²","164cm²","150cm²"],"answer":"154cm²"},
+        {"id":"M8","text":"Factorize x² - 9","options":["(x-3)(x+3)","(x-9)(x+1)","(x-3)²","(x+9)(x-1)"],"answer":"(x-3)(x+3)"},
+        {"id":"M9","text":"If 3² = 9, what is 3³?","options":["27","18","81","9"],"answer":"27"},
+        {"id":"M10","text":"Convert 0.75 to fraction","options":["3/4","2/3","1/4","4/5"],"answer":"3/4"},
+        {"id":"M11","text":"LCM of 6 and 8","options":["24","48","12","18"],"answer":"24"},
+        {"id":"M12","text":"Solve: 5x = 35","options":["7","5","6","8"],"answer":"7"},
+        {"id":"M13","text":"Square root of 144","options":["12","14","11","13"],"answer":"12"},
+        {"id":"M14","text":"If a=2, b=3, find ab + a","options":["8","7","6","9"],"answer":"8"},
+        {"id":"M15","text":"Simplify: 4(2x + 3)","options":["8x+12","6x+7","8x+3","2x+12"],"answer":"8x+12"}
+      ],
+      "English": [
+        {"id":"E1","text":"Synonym of 'Exuberant'","options":["Tired","Enthusiastic","Sad","Slow"],"answer":"Enthusiastic"},
+        {"id":"E2","text":"Correct spelling","options":["Accomodate","Accommodate","Acommodate","Accomodete"],"answer":"Accommodate"},
+        {"id":"E3","text":"He is taller ___ I am.","options":["than","then","that","to"],"answer":"than"},
+        {"id":"E4","text":"Antonym of 'Brave'","options":["Cowardly","Strong","Bold","Fearless"],"answer":"Cowardly"},
+        {"id":"E5","text":"She ___ to school every day.","options":["go","goes","going","gone"],"answer":"goes"},
+        {"id":"E6","text":"Noun in 'The cat slept peacefully.'","options":["cat","slept","peacefully","The"],"answer":"cat"},
+        {"id":"E7","text":"Article: ___ apple a day","options":["A","An","The","None"],"answer":"An"},
+        {"id":"E8","text":"Past tense of 'write'","options":["writed","wrote","written","writing"],"answer":"wrote"},
+        {"id":"E9","text":"Plural of 'child'","options":["childs","children","childes","childrens"],"answer":"children"},
+        {"id":"E10","text":"Synonym of 'Happy'","options":["Sad","Joyful","Angry","Tired"],"answer":"Joyful"},
+        {"id":"E11","text":"They ___ playing football now.","options":["is","are","am","be"],"answer":"are"},
+        {"id":"E12","text":"Adverb in 'He runs quickly.'","options":["He","runs","quickly","None"],"answer":"quickly"},
+        {"id":"E13","text":"Antonym of 'Ancient'","options":["Old","Modern","Past","Previous"],"answer":"Modern"},
+        {"id":"E14","text":"I have ___ money.","options":["many","much","few","several"],"answer":"much"},
+        {"id":"E15","text":"Female of 'actor'","options":["actress","actoress","actrice","woman actor"],"answer":"actress"}
+      ],
+      "Chemistry": [
+        {"id":"C1","text":"Symbol for Sodium","options":["So","Na","Sd","S"],"answer":"Na"},
+        {"id":"C2","text":"H2O is","options":["Hydrogen","Oxygen","Water","Hydrogen peroxide"],"answer":"Water"},
+        {"id":"C3","text":"Atomic number of Carbon","options":["6","12","8","14"],"answer":"6"},
+        {"id":"C4","text":"pH of neutral solution","options":["7","0","14","1"],"answer":"7"},
+        {"id":"C5","text":"CO2 is","options":["Carbon monoxide","Carbon dioxide","Carbonate","Carbide"],"answer":"Carbon dioxide"},
+        {"id":"C6","text":"Lightest element","options":["Helium","Hydrogen","Lithium","Oxygen"],"answer":"Hydrogen"},
+        {"id":"C7","text":"NaCl common name","options":["Sugar","Salt","Soda","Lime"],"answer":"Salt"},
+        {"id":"C8","text":"Electrons in Oxygen atom","options":["8","16","6","10"],"answer":"8"},
+        {"id":"C9","text":"Acid turns blue litmus","options":["Red","Blue","Green","No change"],"answer":"Red"},
+        {"id":"C10","text":"Formula for methane","options":["CH4","C2H6","CO2","C2H4"],"answer":"CH4"},
+        {"id":"C11","text":"Valency of Chlorine","options":["1","2","3","7"],"answer":"1"},
+        {"id":"C12","text":"Gas used in balloons","options":["Oxygen","Helium","Nitrogen","Carbon dioxide"],"answer":"Helium"},
+        {"id":"C13","text":"Atomic mass unit symbol","options":["amu","au","mu","am"],"answer":"amu"},
+        {"id":"C14","text":"Ozone formula","options":["O2","O3","O4","O"],"answer":"O3"},
+        {"id":"C15","text":"Base turns red litmus","options":["Blue","Red","Yellow","Green"],"answer":"Blue"}
+      ],
+      "Physics": [
+        {"id":"P1","text":"SI unit of force","options":["Joule","Newton","Watt","Pascal"],"answer":"Newton"},
+        {"id":"P2","text":"Speed = Distance / ?","options":["Time","Mass","Force","Acceleration"],"answer":"Time"},
+        {"id":"P3","text":"Acceleration due to gravity","options":["9.8 m/s²","10 m/s²","8.9 m/s²","9.0 m/s²"],"answer":"9.8 m/s²"},
+        {"id":"P4","text":"Unit of power","options":["Watt","Joule","Newton","Volt"],"answer":"Watt"},
+        {"id":"P5","text":"Light travels fastest in","options":["Water","Air","Vacuum","Glass"],"answer":"Vacuum"},
+        {"id":"P6","text":"Ohm's law: V = ?","options":["IR","I/R","R/I","I+R"],"answer":"IR"},
+        {"id":"P7","text":"Energy unit","options":["Joule","Watt","Newton","Ampere"],"answer":"Joule"},
+        {"id":"P8","text":"Frequency unit","options":["Hertz","Second","Meter","Watt"],"answer":"Hertz"},
+        {"id":"P9","text":"Work = Force × ?","options":["Distance","Time","Mass","Velocity"],"answer":"Distance"},
+        {"id":"P10","text":"Current unit","options":["Ampere","Volt","Ohm","Watt"],"answer":"Ampere"},
+        {"id":"P11","text":"1 kW = ? W","options":["100","1000","10","10000"],"answer":"1000"},
+        {"id":"P12","text":"Lens to correct myopia","options":["Concave","Convex","Plane","Cylindrical"],"answer":"Concave"},
+        {"id":"P13","text":"Sound cannot travel through","options":["Air","Water","Vacuum","Steel"],"answer":"Vacuum"},
+        {"id":"P14","text":"Density = Mass / ?","options":["Volume","Area","Force","Time"],"answer":"Volume"},
+        {"id":"P15","text":"Unit of resistance","options":["Ohm","Volt","Ampere","Watt"],"answer":"Ohm"}
+      ]
+    };
+
+    const SUBJECTS = ['Mathematics', 'English', 'Chemistry', 'Physics'];
+    const BANK_DETAILS = { bank: 'GTBank', account: '0123456789', name: 'JAMB CBT Pro' };
+
+    function saveLeaderboard(score, total) {
+      const existing = JSON.parse(localStorage.getItem('leaderboard') || '[]');
+      existing.push({ name: `User${existing.length+1}`, score, total, date: new Date().toLocaleString() });
+      existing.sort((a,b) => b.score - a.score);
+      localStorage.setItem('leaderboard', JSON.stringify(existing.slice(0,10)));
+    }
+
+    // ========== MAIN APP ==========
+    function App() {
+      const [activated, setActivated] = useState(false);
+      const [userCode, setUserCode] = useState('');
+      const [activationInput, setActivationInput] = useState('');
+      const [activationError, setActivationError] = useState('');
+
+      const [mode, setMode] = useState(null);
+      const [currentSubject, setCurrentSubject] = useState(SUBJECTS[0]);
+      const [answers, setAnswers] = useState({});
+      const [flagged, setFlagged] = useState({});
+      const [timeLeft, setTimeLeft] = useState(0);
+      const [examFinished, setExamFinished] = useState(false);
+      const [showLeaderboard, setShowLeaderboard] = useState(false);
+      const [showCalculator, setShowCalculator] = useState(false);
+      const [leaderboardData, setLeaderboardData] = useState([]);
+      const timerRef = useRef(null);
+
+      const questions = QUESTION_DATABASE[currentSubject] || [];
+      const totalQuestions = questions.length;
+
+      useEffect(() => {
+        setLeaderboardData(JSON.parse(localStorage.getItem('leaderboard') || '[]'));
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
+      }, []);
+
+      function handleActivation() {
+        const correctCode = VALID_USER_CODES.get(userCode);
+        if (correctCode && correctCode === activationInput) {
+          setActivated(true);
+          setActivationError('');
+        } else {
+          setActivationError('Invalid User Code or Activation Code. Please check and try again.');
+        }
+      }
+
+      // Admin: triple-click title to download all codes after password
+      let clickCount = 0;
+      let clickTimer = null;
+      function handleTitleClick() {
+        clickCount++;
+        if (clickTimer) clearTimeout(clickTimer);
+        clickTimer = setTimeout(() => { clickCount = 0; }, 500);
+        if (clickCount === 3) {
+          const pwd = prompt("Admin password required to download all activation codes:");
+          if (pwd === "Aliyu@201044151726") {
+            const pairs = getAllPairs();
+            let csv = "User Code,Activation Code\n";
+            pairs.forEach(p => { csv += `${p.userCode},${p.activationCode}\n`; });
+            const blob = new Blob([csv], { type: "text/csv" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = "jamb_cbt_all_codes.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+            alert("All 10,000 activation codes downloaded.");
+          } else {
+            alert("Incorrect admin password.");
+          }
+          clickCount = 0;
+        }
+      }
+
+      function startExam(selectedMode) {
+        setMode(selectedMode);
+        setExamFinished(false);
+        setAnswers({});
+        setFlagged({});
+        setCurrentSubject(SUBJECTS[0]);
+        let duration = 0;
+        if (selectedMode === 'mock') duration = 2 * 3600;      // 2 hours
+        if (selectedMode === 'challenge') duration = 2 * 3600; // 2 hours (Saturday only)
+        if (selectedMode === 'challenge') {
+          const now = new Date();
+          if (now.getDay() !== 6 || now.getHours() < 10 || now.getHours() >= 12) {
+            alert('Challenge Mode is only available on Saturdays from 10am to 12pm.');
+            setMode(null);
+            return;
+          }
+        }
+        setTimeLeft(duration);
+        if (duration > 0) {
+          if (timerRef.current) clearInterval(timerRef.current);
+          timerRef.current = setInterval(() => {
+            setTimeLeft(prev => {
+              if (prev <= 1) {
+                clearInterval(timerRef.current);
+                handleAutoSubmit();
+                return 0;
+              }
+              return prev - 1;
+            });
+          }, 1000);
+        }
+      }
+
+      function handleAutoSubmit() {
+        if (timerRef.current) clearInterval(timerRef.current);
+        setExamFinished(true);
+        const totalAnswered = Object.keys(answers).length;
+        saveLeaderboard(totalAnswered, totalQuestions);
+        setLeaderboardData(JSON.parse(localStorage.getItem('leaderboard') || '[]'));
+      }
+
+      function handleAnswer(qId, selected) {
+        if (examFinished) return;
+        setAnswers(prev => ({ ...prev, [qId]: selected }));
+      }
+
+      function toggleFlag(qId) {
+        if (examFinished) return;
+        setFlagged(prev => ({ ...prev, [qId]: !prev[qId] }));
+      }
+
+      function handleSubmit() {
+        if (timerRef.current) clearInterval(timerRef.current);
+        setExamFinished(true);
+        const totalAnswered = Object.keys(answers).length;
+        saveLeaderboard(totalAnswered, totalQuestions);
+        setLeaderboardData(JSON.parse(localStorage.getItem('leaderboard') || '[]'));
+      }
+
+      function formatTime(sec) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+      }
+
+      // Activation screen (not yet activated)
+      if (!activated) {
+        return (
+          <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
+            <div className="bg-white p-8 rounded shadow-md w-full max-w-md">
+              <h1 className="text-2xl font-bold text-center mb-2 cursor-pointer" onClick={handleTitleClick}>🔑 JAMB CBT Pro</h1>
+              <p className="text-center text-sm text-gray-600 mb-4">Developer: a_nerhseer | Support: aliyunasiruado2010@gmail.com | 08144151726 / 09031679504</p>
+              <p className="mb-2">Enter your <strong>User Code</strong> (e.g., UC1234)</p>
+              <input type="text" className="w-full border p-2 rounded mb-4" value={userCode} onChange={e => setUserCode(e.target.value.toUpperCase())} placeholder="User Code" />
+              <p className="mb-2">Enter <strong>Activation Code</strong> (6 letters + 6 digits)</p>
+              <input type="text" className="w-full border p-2 rounded mb-4" value={activationInput} onChange={e => setActivationInput(e.target.value)} placeholder="e.g., ABcdEF123456" />
+              {activationError && <p className="text-red-600 text-sm mb-2">{activationError}</p>}
+              <button onClick={handleActivation} className="w-full bg-green-600 text-white py-2 rounded">Activate</button>
+              <p className="text-xs text-gray-500 mt-4 text-center">Triple‑click title for admin download (password protected).</p>
+            </div>
+          </div>
+        );
+      }
+
+      // Leaderboard modal
+      if (showLeaderboard) {
+        return (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white p-6 rounded-lg w-full max-w-md">
+              <h2 className="text-2xl font-bold mb-4">🏆 Leaderboard</h2>
+              {leaderboardData.length === 0 ? <p>No scores yet. Finish an exam to appear!</p> :
+                <ol className="list-decimal pl-5 max-h-96 overflow-auto">
+                  {leaderboardData.map((e,i) => <li key={i} className="mb-1">{e.name} – {e.score}/{e.total} ({e.date})</li>)}
+                </ol>
+              }
+              <button onClick={() => setShowLeaderboard(false)} className="mt-4 bg-blue-600 text-white px-4 py-2 rounded">Close</button>
+            </div>
+          </div>
+        );
+      }
+
+      // Mode selection
+      if (!mode) {
+        return (
+          <div className="min-h-screen bg-gray-100 p-4 flex items-center justify-center">
+            <div className="bg-white rounded-lg shadow p-6 w-full max-w-md">
+              <h1 className="text-3xl font-bold text-center mb-6">📚 JAMB CBT Pro</h1>
+              <div className="space-y-3">
+                <button onClick={() => startExam('study')} className="w-full bg-blue-600 text-white py-3 rounded text-lg">📖 Study Mode</button>
+                <button onClick={() => startExam('mock')} className="w-full bg-green-600 text-white py-3 rounded text-lg">⏱️ Mock Exam (2hrs)</button>
+                <button onClick={() => startExam('challenge')} className="w-full bg-purple-600 text-white py-3 rounded text-lg">⚡ Challenge Mode (2hrs – Sat 10am‑12pm)</button>
+                <button onClick={() => setShowLeaderboard(true)} className="w-full bg-yellow-600 text-white py-3 rounded text-lg">🏆 Leaderboard</button>
+              </div>
+              <div className="mt-6 text-center text-sm text-gray-500">
+                <p>Bank: {BANK_DETAILS.bank} – {BANK_DETAILS.account} ({BANK_DETAILS.name})</p>
+                <p className="mt-2 text-xs">Support: aliyunasiruado2010@gmail.com | 08144151726 / 09031679504</p>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // Exam finished screen
+      if (examFinished) {
+        const answeredCount = Object.keys(answers).length;
+        const percent = (answeredCount / totalQuestions) * 100;
+        return (
+          <div className="min-h-screen flex items-center justify-center p-4">
+            <div className="bg-white p-8 rounded shadow-md text-center max-w-md">
+              <h2 className="text-2xl font-bold mb-4">Exam Finished ✅</h2>
+              <p>You answered {answeredCount} out of {totalQuestions} questions.</p>
+              <p className="text-xl font-bold mt-2">Score: {percent.toFixed(1)}%</p>
+              <button onClick={() => { setMode(null); setExamFinished(false); }} className="mt-6 bg-blue-600 text-white px-4 py-2 rounded">Back to Menu</button>
+            </div>
+          </div>
+        );
+      }
+
+      // Active exam screen
+      return (
+        <div className="min-h-screen bg-gray-100 pb-20">
+          <div className="bg-white shadow p-4 sticky top-0 z-30 flex flex-wrap justify-between items-center gap-2">
+            <div className="flex gap-2 overflow-x-auto">
+              {SUBJECTS.map(sub => (
+                <button key={sub} onClick={() => setCurrentSubject(sub)} className={`px-4 py-2 rounded whitespace-nowrap ${currentSubject === sub ? 'bg-blue-600 text-white' : 'bg-gray-200'}`}>{sub}</button>
+              ))}
+            </div>
+            <div className="flex items-center gap-3">
+              {mode !== 'study' && <span className="font-mono bg-red-100 px-3 py-1 rounded">⏱️ {formatTime(timeLeft)}</span>}
+              <button onClick={handleSubmit} className="bg-red-600 text-white px-4 py-1 rounded">Submit</button>
+              <button onClick={() => setShowLeaderboard(true)} className="bg-yellow-600 text-white px-3 py-1 rounded text-sm">🏆</button>
+            </div>
+          </div>
+
+          <div className="max-w-3xl mx-auto p-4">
+            {questions.map((q, idx) => (
+              <div id={`q-${q.id}`} key={q.id} className="bg-white rounded-lg shadow p-4 mb-4">
+                <div className="flex justify-between items-start">
+                  <p className="font-semibold">Q{idx+1}. {q.text}</p>
+                  <button onClick={() => toggleFlag(q.id)} className={`text-sm px-2 py-1 rounded ${flagged[q.id] ? 'bg-yellow-300' : 'bg-gray-200'}`}>🚩 Flag</button>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {q.options.map(opt => (
+                    <label key={opt} className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name={q.id} value={opt} checked={answers[q.id] === opt} onChange={() => handleAnswer(q.id, opt)} disabled={mode === 'study' && answers[q.id] !== undefined} />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+                {mode === 'study' && answers[q.id] && (
+                  <div className="mt-3 p-2 bg-green-50 border-l-4 border-green-500 text-sm">
+                    ✅ Correct answer: <strong>{q.answer}</strong><br />
+                    {q.explanation && <span>📘 {q.explanation}</span>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Question Palette */}
+          <div className="fixed right-4 top-20 w-24 bg-white shadow-lg rounded-lg p-2 z-20">
+            <h3 className="font-bold text-sm mb-2">Palette</h3>
+            <div className="grid grid-cols-5 gap-1">
+              {questions.map((q, idx) => {
+                let bg = 'bg-gray-200';
+                if (answers[q.id]) bg = 'bg-green-500';
+                if (flagged[q.id]) bg = 'bg-yellow-400';
+                return <button key={q.id} className={`w-7 h-7 text-xs rounded ${bg} hover:opacity-80`} onClick={() => document.getElementById(`q-${q.id}`)?.scrollIntoView({ behavior: 'smooth' })}>{idx+1}</button>;
+              })}
+            </div>
+          </div>
+
+          {/* Calculator */}
+          <div className="fixed bottom-4 right-4 z-20">
+            <button onClick={() => setShowCalculator(!showCalculator)} className="bg-blue-600 text-white px-3 py-2 rounded-full shadow-lg">🧮</button>
+            {showCalculator && (
+              <div className="absolute bottom-12 right-0 bg-white p-3 shadow-xl rounded-lg w-64">
+                <input type="text" id="calcInput" className="w-full border p-1 mb-2" readOnly />
+                <div className="grid grid-cols-4 gap-1">
+                  {['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+'].map(btn => (
+                    <button key={btn} className="bg-gray-200 p-2 rounded" onClick={() => {
+                      const inp = document.getElementById('calcInput');
+                      if (btn === '=') { try { inp.value = eval(inp.value); } catch { inp.value = 'Error'; } }
+                      else { inp.value += btn; }
+                    }}>{btn}</button>
+                  ))}
+                  <button className="col-span-2 bg-red-500 text-white" onClick={() => document.getElementById('calcInput').value = ''}>C</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
